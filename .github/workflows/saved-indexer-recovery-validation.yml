@@ -1,0 +1,39 @@
+name: Saved indexer recovery validation
+
+on:
+  push:
+    branches:
+      - ci/saved-indexer-test-recovery
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run focused backend regression tests
+        run: dotnet test tests/Sportarr.Api.Tests/Sportarr.Api.Tests.csproj -p:SkipFrontendBuild=true --nologo --filter "FullyQualifiedName~SavedIndexerTestRecoveryTests|FullyQualifiedName~RequestQuotaAdmissionTests|FullyQualifiedName~TorznabClientTestConnectionTests|FullyQualifiedName~IndexerTlsSettingRouteTests"
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend

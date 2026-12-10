@@ -20,8 +20,39 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Prepare isolated media-test fixture
+        run: |
+          sudo install -d -m 0755 /data
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /data/e2e-lib
+          test -w /data/e2e-lib
       - name: Run complete backend test suite
-        run: dotnet test tests/Sportarr.Api.Tests/Sportarr.Api.Tests.csproj -p:SkipFrontendBuild=true --nologo
+        run: |
+          # Local fixture requests must reach the handler directly, not a runner proxy.
+          export NO_PROXY="${NO_PROXY:+$NO_PROXY,}localhost,127.0.0.1,::1,192.168.1.50"
+          export no_proxy="$NO_PROXY"
+          dotnet test tests/Sportarr.Api.Tests/Sportarr.Api.Tests.csproj -p:SkipFrontendBuild=true --nologo
+
+  baseline-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: de31874a3db42d48ea36dafc298c5562ec42154a
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare isolated media-test fixture
+        run: |
+          sudo install -d -m 0755 /data
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /data/e2e-lib
+          test -w /data/e2e-lib
+      - name: Verify affected upstream test classes on unchanged base
+        run: |
+          export NO_PROXY="${NO_PROXY:+$NO_PROXY,}localhost,127.0.0.1,::1,192.168.1.50"
+          export no_proxy="$NO_PROXY"
+          dotnet test tests/Sportarr.Api.Tests/Sportarr.Api.Tests.csproj -p:SkipFrontendBuild=true --nologo --filter "FullyQualifiedName~RejectedImportRetryTests|FullyQualifiedName~PartIdentityPendingContractV2Tests|FullyQualifiedName~RssPackAcquisitionTests|FullyQualifiedName~ChannelTestSsrfMessageTests|FullyQualifiedName~StreamEndpointsTests"
 
   frontend:
     runs-on: ubuntu-latest
